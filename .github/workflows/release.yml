@@ -47,7 +47,7 @@ jobs:
           (cd "$(dirname "$tarball")" && sha256sum --check "$(basename "$tarball").sha256")
           npm publish "$tarball" --tag alpha --access public --provenance --ignore-scripts
           verified=false
-          for attempt in {1..12}; do
+          for attempt in {1..30}; do
             if node scripts/verify-published-npm.mjs "$tarball" "${GITHUB_REF_NAME#npm-v}"; then verified=true; break; fi
             sleep 10
           done

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-alpha.3
+
+Syncs the host sidecar and shared core crates with `dsh-mobile` `main` (`f6666783`):
+
+### Host sidecar and shared core
+
+- Support repeatable `--relay-url` relay selection and opt-in `--relay-recovery` events for official/custom iroh relays, with concurrent relay reachability probing (`relay_probe.rs`, `relay_health.rs`).
+- Enforce relay URL/host validation (refusing port `0` and bare `0x` labels), report `PAIR_DEVICE_LIMIT` when the paired-device cap is reached, and retry verified-safe unlinked `nlink == 0` targets on concurrent Unix replacement (`unix_private.rs`).
+
+### Release verification
+
+- Disable HTTP caching and extend post-publish npm verification retries to 30 attempts (300 s) in `verify-published-npm.mjs` and `.github/workflows/release.yml`.
+
 ## 0.1.0-alpha.2 — unreleased (preparation)
 
 Adds macOS to the native Host distribution. **The two darwin binaries do not exist yet**: they must be produced by a macOS CI run, and no size or checksum is recorded until then. While they are missing, `native/manifest.json` declares them in `pendingTargets`, resolution fails closed with `iroh_native_artifact_pending`, and `npm run check:release` refuses the candidate with `iroh_release_native_pending`. Nothing in this entry is a macOS test result.

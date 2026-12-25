@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-iroh",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "Independent iroh transport and Android companion for DeepSeek Harness",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/saya-ch/dsh-mobile-iroh.git" },

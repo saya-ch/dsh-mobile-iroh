@@ -32,7 +32,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     throw new Error('Pass the absolute tested tarball, exact alpha version and optional --allow-initial-latest')
   }
   const local = await readFile(file)
-  const response = await fetch('https://registry.npmjs.org/dsh-mobile-iroh', { redirect: 'error', signal: AbortSignal.timeout(30_000) })
+  const response = await fetch('https://registry.npmjs.org/dsh-mobile-iroh', {
+    redirect: 'error',
+    cache: 'no-store',
+    headers: { 'cache-control': 'no-cache' },
+    signal: AbortSignal.timeout(30_000),
+  })
   if (!response.ok) throw new Error('iroh_public_npm_metadata_unavailable')
   const metadata = await response.json()
   const url = verifyPublishedMetadata(metadata, version, local, { allowInitialLatest: option === '--allow-initial-latest' })
