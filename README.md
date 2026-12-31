@@ -24,7 +24,7 @@
 
 > **iroh 已整合进 [DSH Mobile 主项目](https://github.com/saya-ch/dsh-mobile)。** 从主插件与 App 0.7.0 起，日常使用请选择主项目的插件和 Android **完整版（含 iroh）**，不需要另装本仓的独立插件或 App。
 >
-> 本仓并非仅供存档：主插件目前仍使用这里已发布的 `dsh-mobile-iroh@0.1.0-alpha.1` 作为电脑端传输组件来源。原有独立原型、安装包和验证记录同时保留。项目是社区项目，不是 DeepSeek 官方产品。
+> 本仓并非仅供存档：主插件目前仍使用这里已发布的 `dsh-mobile-iroh@0.1.0-alpha.3` 作为电脑端传输组件来源。原有独立原型、安装包和验证记录同时保留。项目是社区项目，不是 DeepSeek 官方产品。
 
 ## 当前定位
 
@@ -34,7 +34,7 @@
 | --- | --- |
 | 日常安装、移动界面、设备管理与集成问题 | [DSH Mobile 主仓库](https://github.com/saya-ch/dsh-mobile) |
 | 集成后的 Host、共享传输 core 与 Android 原生代码 | 主仓的 [native/iroh-host](https://github.com/saya-ch/dsh-mobile/tree/main/native/iroh-host)、[native/iroh-core](https://github.com/saya-ch/dsh-mobile/tree/main/native/iroh-core) 和 [apps/mobile](https://github.com/saya-ch/dsh-mobile/tree/main/apps/mobile) |
-| 主插件当前下载的 Windows／Linux 电脑端组件 | 本仓已发布的 npm `0.1.0-alpha.1` 包，按主仓目录固定版本与校验值 |
+| 主插件当前下载的 Windows、Linux 和 macOS 电脑端组件 | 本仓已发布的 npm `0.1.0-alpha.3` 包，按主仓目录固定版本与校验值 |
 | 独立插件、独立 App、原型设计与历史验证 | 本仓源码、文档与 [Releases](https://github.com/saya-ch/dsh-mobile-iroh/releases) |
 
 因此，“已经整合”不等于“已经消除发行依赖”，也不表示本仓独立 App 会跟随主 App 同步更新。两套 App 的包名、签名和配对数据各自独立，**没有自动迁移功能**。
@@ -56,7 +56,7 @@ iroh 尝试加密直连，不能直连时使用可用中继，无需先准备公
 
 - 用户明确点击 **安装官方组件** 后，管理器从固定版本的 npm CDN 地址下载对应二进制，检查字节数与 SHA-256，再放入主插件的私有组件目录；仅启用通道不会自动下载。
 - 若本机已有独立配套包，管理器也可以复用其经过校验的副本，不要求再次下载。
-- 当前使用的版本是 **`dsh-mobile-iroh@0.1.0-alpha.1`**，不是自动跟随 npm `alpha` 或 `latest`。准确的下载地址、平台、大小与校验值由主仓的 [组件目录](https://github.com/saya-ch/dsh-mobile/blob/main/src/iroh-component.ts) 管理。
+- 当前使用的版本是 **`dsh-mobile-iroh@0.1.0-alpha.3`**，不是自动跟随 npm `alpha` 或 `latest`。准确的下载地址、平台、大小与校验值由主仓的 [组件目录](https://github.com/saya-ch/dsh-mobile/blob/main/src/iroh-component.ts) 管理。
 
 | 平台 | 固定组件包中的文件 |
 | --- | --- |
@@ -65,7 +65,9 @@ iroh 尝试加密直连，不能直连时使用可用中继，无需先准备公
 | macOS Intel（x64） | `native/dsh-mobile-iroh-host-darwin-x64` |
 | macOS Apple Silicon（arm64） | `native/dsh-mobile-iroh-host-darwin-arm64` |
 
-macOS 两个产物从 `0.1.0-alpha.2` 起才进入包内：`0.1.0-alpha.1` 只有 Windows 与 Linux 二进制，因此 macOS 在该版本上不可用。macOS 二进制必须由 macOS CI runner 原生构建（Rust 链接 Apple 目标需要 macOS SDK，Apple Silicon 还要求 arm64 Mach-O 带代码签名），不能在 Windows/Linux 上交叉编译产出。在二进制尚未产出期间，`native/manifest.json` 用 `pendingTargets` 明确标注缺失平台；运行时遇到该标记会以 `iroh_native_artifact_pending` 失败关闭，发布检查也会以 `iroh_release_native_pending` 拒绝打包，不会把“未产出”当成“已支持”。
+`0.1.0-alpha.3` 及后续版本均包含表中四个 Host。CI 在 macOS 上分别原生构建 Intel 和 Apple Silicon 版本，并为 arm64 可执行文件签名。历史原型 `0.1.0-alpha.1` 只包含 Windows 和 Linux 版本。
+
+`0.1.0-alpha.5` 同步了严格中继策略、连接连续性恢复与四平台许可清单；发布后仍需在主仓更新组件目录并完成验收，主插件才会下载新版本。参见[变更记录](CHANGELOG.md)。
 
 这些发行产物仍有消费者，不能因为代码已经整合就下架或替换。今后迁移组件发行源，需要先在主仓更新目录并完成相应验收；README 更新本身不改变现有下载、版本或校验策略。
 
@@ -84,7 +86,6 @@ macOS 两个产物从 `0.1.0-alpha.2` 起才进入包内：`0.1.0-alpha.1` 只�
 
 - 原型验证基线：**官方 DSH Desktop／DSH 0.2.1-rc.2 + dsh-mobile 0.6.16**。
 - 电脑端为 Windows x64 或 Linux x64（glibc）；npm 包包含原生传输程序，不需要用户安装 Rust，不含 Alpine／musl 构建。
-- 从 `0.1.0-alpha.2` 起，同一个 npm 包另含 macOS 两个原生 host：Intel（`darwin-x64`）与 Apple Silicon（`darwin-arm64`）。该版本仍在准备中，二进制尚未产出前不要声称 macOS 可用，也不要把它当作已完成的 macOS 验收。
 - 独立 APK 支持 Android 10+，包含 arm64-v8a、x86_64，不支持 32 位设备。其正式签名与主 App 不同，不应相互覆盖。
 
 在上述原型环境中，官方 Desktop 可通过插件管理安装 `dsh-mobile-iroh@0.1.0-alpha.1`；DSH Web 可固定初版组合：
@@ -93,7 +94,7 @@ macOS 两个产物从 `0.1.0-alpha.2` 起才进入包内：`0.1.0-alpha.1` 只�
 dsh plugin --profile web add dsh-mobile@0.6.16 dsh-mobile-iroh@0.1.0-alpha.1
 ```
 
-这是**历史原型安装命令**，不要用它降级正在使用的主项目或修改 Desktop 的 profile。npm 的 `alpha` 与 `latest` 当前都指向初版 alpha，不代表存在独立稳定版。
+这是**历史原型安装命令**，不要用它降级正在使用的主项目或修改 Desktop 的 profile。复现实验时请显式指定初版版本号。
 
 按安装提示正常重启后，从 **设置 → 通用设置 → DSH Mobile iroh → 打开管理** 启动连接、生成二维码，再用独立 App 扫码。主 Mobile 插件负责提供移动前端，原型使用独立的启停状态、证书和配对记录，不需要另开主插件的局域网或 HTTPS 远程通道。
 

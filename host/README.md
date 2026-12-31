@@ -23,15 +23,20 @@ On POSIX systems, existing directory/file ownership and modes are verified witho
 
 `--local-only` on both `host` and `phone-sim` disables public relay and discovery and binds iroh to loopback. Copy each `ready.direct_addresses` value to a repeated `phone-sim --peer-address <socket>` argument, and also supply `--peer <endpoint_id>`. Direct addresses never replace the authenticated endpoint identity. `--proxy-listen 127.0.0.1:0` selects an available local port; the actual origin is returned in `proxy-ready`. Local-only checks do not establish public NAT or relay behavior.
 
+## Component versions
+
+The main DSH Mobile plugin pins `dsh-mobile-iroh@0.1.0-alpha.3` until separately updated. The protocol below describes `0.1.0-alpha.5`, including the unpublished `0.1.0-alpha.4` changes. See the [changelog](../CHANGELOG.md) for the release history.
+
 ## Parent stdio protocol, version 1
 
-Every newline-terminated UTF-8 command includes `"version":1`. Unknown/duplicate fields, explicit nulls, unsupported commands and lines over 16 KiB are rejected. Invalid commands stop the sidecar rather than leaving a parent with uncertain authorization state. Commands contain no gateway/DSH credential injection operation.
+Every newline-terminated UTF-8 command includes `"version":1`. Unknown/duplicate fields, explicit nulls, unsupported commands and lines over 16 KiB are rejected. Invalid commands stop `host`. On `phone-sim`, an invalid stdin line stops the optional `network-change` listener and the session continues. Commands contain no gateway/DSH credential injection operation.
 
 | Command | Additional fields |
 | --- | --- |
 | `pairing-begin` | None |
 | `device-list` | None |
 | `device-forget` | `id`: canonical authenticated EndpointId |
+| `network-change` | None (in-place recovery on `host` from `0.1.0-alpha.4` and on `phone-sim` from `0.1.0-alpha.5`) |
 | `shutdown` | None |
 
 Every stdout event includes `"version":1` and `type`.
@@ -47,15 +52,37 @@ Every stdout event includes `"version":1` and `type`.
 | `peer-disconnected` | `peer` |
 | `proxy-opened` | `peer` (first accepted proxy attempt per connection) |
 | `devices` | `devices`: `{id,name,paired_at,online}[]` |
-| `error` | `code`, `message` (sanitized, not the original command) |
+| `relay-probes` | `probes`: `{url,https,qad,selected}[]` (opt-in via `--relay-probes`) |
+| `relay-recovered` | None (opt-in via `--relay-recovery`) |
+| `error` | `code`, `message` (sanitized, not the original command), optional `fatal` boolean (absent means fatal) |
 | `stopped` | None |
 | `proxy-ready` | `origin` (phone-sim only, after handshake ACK and successful local bind) |
+
+### Relay flags (`host` and `phone-sim`)
+
+| Flag | Applies to | Purpose |
+| --- | --- | --- |
+| `--relay-url <origin>` | `host`, `phone-sim` | Repeatable `https://` relay origin. `mixed` defaults to n0 when omitted. Strict policies require configured relays |
+| `--relay-policy <mixed\|custom-only\|relay-only>` | `host`, `phone-sim` | Relay enforcement policy (`mixed` default). Strict policies disable public discovery and n0 fallback |
+| `--relay-recovery` | `host` | Opt in to `relay-recovered` stdout events after a reported outage recovers |
+| `--relay-fallback-n0` | `host` | In `mixed` mode, migrate `dsh-mobile-iroh/1` peers that stay on a configured punch-only relay for 10 s to an on-demand n0 endpoint |
+| `--relay-probes` | `host` | Opt in to independent `relay-probes` stdout diagnostic events (`https` `/ping`, `qad`, `selected`) |
+
+Send `{"version":1,"type":"network-change"}` on stdin to refresh the network state of `host` or `phone-sim` without restarting the sidecar. Outside `--local-only`, both also watch for likely system resume. The Host requests fresh relay probes when its network state changes.
 
 The pairing code is an intentional private control response for the owning parent; do not mirror it into telemetry or human-readable logs. Device and path events contain identifiers/network addresses, not DSH credentials or model content. Proxy payloads are never logged.
 
 ## Peer protocol
 
-ALPN is `dsh-mobile-iroh/0`. Every first control or proxy-stream line requires `"version":1`; the decoder is shared by host, Android transport and phone-sim. A new peer sends `pair` with a six-ASCII-digit `code` and a trimmed 1–64 character `name`. Only a successful private-state write permits `pair-ok`. A paired peer sends `hello` with `name` and must receive `hello-ok` before exposing its local proxy. Unknown fields and extra post-handshake control messages are rejected.
+ALPNs negotiated by this carrier:
+
+- `dsh-mobile-iroh/0` — legacy v0 peer protocol.
+- `dsh-mobile-iroh/1` — v1 protocol used for `mixed` mode and official fallback-capable peers.
+- `dsh-mobile-iroh/1-drain` (`ALPN_DRAIN`) — used during migration to the lazy n0 endpoint. New streams use the migrated connection while existing streams finish on the original connection. Ordinary reconnects replace the previous session.
+- `dsh-mobile-iroh/1/custom-only` — strict `custom-only` policy (hole-punched direct paths and configured custom relays only; no n0 discovery or fallback).
+- `dsh-mobile-iroh/1/relay-only` — strict `relay-only` policy (configured custom relays only; no direct IP transports, QAD, port mapping, n0 discovery or fallback).
+
+Every first control or proxy-stream line requires `"version":1`; the decoder is shared by host, Android transport and phone-sim. A new peer sends `pair` with a six-ASCII-digit `code` and a trimmed 1–64 character `name`. Only a successful private-state write permits `pair-ok`. A paired peer sends `hello` with `name` and must receive `hello-ok` before exposing its local proxy. Unknown fields and extra post-handshake control messages are rejected.
 
 The control stream remains owned for the entire connection. EOF, protocol error, replacement or revocation closes the connection and all proxy tasks. A later connection generation cannot be removed by an older handler's teardown. An already paired endpoint can explicitly pair again with a fresh valid pairing window, which permits recovery when gateway authorization failed after transport pairing; this updates the existing row, does not duplicate it and never bypasses the new code. `device-forget` persists revocation before changing in-memory authorization or closing the targeted peer; a persistence failure stops the host rather than reporting success. Other peers are not revoked.
 

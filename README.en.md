@@ -24,7 +24,7 @@
 
 > **iroh is integrated into the [main DSH Mobile project](https://github.com/saya-ch/dsh-mobile).** Since main-plugin and App version 0.7.0, everyday use should follow the main plugin and its **full Android App with iroh**. You do not need this repository's separate plugin or App.
 >
-> This repository is not merely an archive: the main plugin still uses the published `dsh-mobile-iroh@0.1.0-alpha.1` package as its computer-side transport-component source. The original standalone prototype, downloads and verification records remain available too. This is a community project, not an official DeepSeek product.
+> This repository is not merely an archive: the main plugin still uses the published `dsh-mobile-iroh@0.1.0-alpha.3` package as its computer-side transport-component source. The original standalone prototype, downloads and verification records remain available too. This is a community project, not an official DeepSeek product.
 
 ## Current role
 
@@ -34,7 +34,7 @@ This project began as an independent test of direct/relayed iroh access to DSH, 
 | --- | --- |
 | Everyday installation, mobile UI, device management and integration issues | [Main DSH Mobile repository](https://github.com/saya-ch/dsh-mobile) |
 | Integrated Host, shared transport core and native Android implementation | The main repository's [native/iroh-host](https://github.com/saya-ch/dsh-mobile/tree/main/native/iroh-host), [native/iroh-core](https://github.com/saya-ch/dsh-mobile/tree/main/native/iroh-core) and [apps/mobile](https://github.com/saya-ch/dsh-mobile/tree/main/apps/mobile) |
-| Windows/Linux computer-side components currently downloaded by the main plugin | This repository's published npm `0.1.0-alpha.1` package, selected by the main component catalog's version and checksums |
+| Windows, Linux and macOS computer-side components currently downloaded by the main plugin | This repository's published npm `0.1.0-alpha.3` package, selected by the main component catalog's version and checksums |
 | Standalone plugin/App, prototype design and historical verification | This repository's source, documentation and [Releases](https://github.com/saya-ch/dsh-mobile-iroh/releases) |
 
 Integration does not mean the release dependency has disappeared, nor that this repository's standalone App updates alongside the main App. The two Apps have separate package identities, signers and pairing data; **automatic migration is not implemented**.
@@ -56,7 +56,7 @@ This is not an ordinary npm runtime dependency requiring both plugins to be enab
 
 - An explicit **Install official component** action downloads the platform binary from a fixed-version npm CDN URL, checks its byte length and SHA-256, then installs it in the main plugin's private component directory. Enabling the channel alone does not download it.
 - An already installed standalone companion package can supply a verified copy without another download.
-- The current selected version is **`dsh-mobile-iroh@0.1.0-alpha.1`**, not whatever npm `alpha` or `latest` happens to select. The main [component catalog](https://github.com/saya-ch/dsh-mobile/blob/main/src/iroh-component.ts) owns exact URLs, platforms, sizes and checksums.
+- The current selected version is **`dsh-mobile-iroh@0.1.0-alpha.3`**, not whatever npm `alpha` or `latest` happens to select. The main [component catalog](https://github.com/saya-ch/dsh-mobile/blob/main/src/iroh-component.ts) owns exact URLs, platforms, sizes and checksums.
 
 | Platform | File in the pinned component package |
 | --- | --- |
@@ -65,7 +65,9 @@ This is not an ordinary npm runtime dependency requiring both plugins to be enab
 | macOS Intel (x64) | `native/dsh-mobile-iroh-host-darwin-x64` |
 | macOS Apple Silicon (arm64) | `native/dsh-mobile-iroh-host-darwin-arm64` |
 
-The two macOS artifacts only enter the package from `0.1.0-alpha.2`; `0.1.0-alpha.1` carries Windows and Linux binaries only, so macOS is unavailable on that version. macOS binaries must be built natively on macOS CI runners: linking a Rust Apple target needs the macOS SDK, and Apple Silicon additionally requires an arm64 Mach-O with a code signature, so they cannot be cross-compiled on Windows or Linux. While an artifact does not exist yet, `native/manifest.json` names it in `pendingTargets`; resolution then fails closed with `iroh_native_artifact_pending` and the release gate refuses to pack with `iroh_release_native_pending`, so "not built yet" is never reported as "supported".
+`0.1.0-alpha.3` and later packages include all four Hosts listed above. CI builds the Intel and Apple Silicon binaries natively on macOS and signs the arm64 executable. The original `0.1.0-alpha.1` prototype shipped Windows and Linux binaries only.
+
+`0.1.0-alpha.5` syncs strict relay policies, connection-continuity recovery and four-platform license notices. Publishing a newer alpha does not switch main-plugin downloads until the main component catalog is updated and verified separately. See the [changelog](CHANGELOG.md).
 
 These releases still have consumers and must not be removed or replaced merely because the code was integrated. A future distribution-source migration must first update the main catalog and pass the relevant acceptance checks. This README change does not alter downloads, versions or verification policy.
 
@@ -84,7 +86,6 @@ Standalone `0.1.0-alpha.1` remains available for existing deployments, experimen
 
 - Prototype verification baseline: **official DSH Desktop / DSH 0.2.1-rc.2 + dsh-mobile 0.6.16**.
 - Computer targets are Windows x64 and Linux x64 (glibc). The npm package includes the native transport executable; users do not need Rust. Alpine/musl builds are not included.
-- From `0.1.0-alpha.2`, the same npm package also carries two native macOS hosts: Intel (`darwin-x64`) and Apple Silicon (`darwin-arm64`). That version is still being prepared: do not call macOS available, and do not treat it as completed macOS acceptance, until those binaries exist and their CI run has passed.
 - The standalone APK supports Android 10+ with arm64-v8a and x86_64, not 32-bit devices. Its release signer differs from the main App's; the packages must not overwrite each other.
 
 In that prototype environment, official Desktop can install `dsh-mobile-iroh@0.1.0-alpha.1` through plugin management. DSH Web can pin the initial combination:
@@ -93,7 +94,7 @@ In that prototype environment, official Desktop can install `dsh-mobile-iroh@0.1
 dsh plugin --profile web add dsh-mobile@0.6.16 dsh-mobile-iroh@0.1.0-alpha.1
 ```
 
-This is a **historical prototype installation command**, not an instruction to downgrade the main project or modify Desktop's profile. npm `alpha` and `latest` currently both select the initial alpha; neither establishes a standalone stable release.
+This is a **historical prototype installation command**, not an instruction to downgrade the main project or modify Desktop's profile. Use the exact initial version when reproducing the prototype.
 
 Restart normally if requested, open **Settings → General → DSH Mobile iroh → Open manager**, start the connection and generate a QR, then scan with the standalone App. The main Mobile plugin supplies the frontend. The prototype keeps its own enabled state, certificates and pairing records; it does not need the main plugin's LAN or HTTPS remote channel enabled separately.
 

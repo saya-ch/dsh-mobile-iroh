@@ -30,7 +30,11 @@ internal object IrohNative : IrohTransportNative {
     override fun connect(requestId: Long, request: IrohConnectionRequest): String {
         check(loadIfAvailable()) { "iroh native transport is not packaged in this build" }
         check(initialized) { "iroh native transport has not been initialized with the Application Context" }
-        return nativeConnect(requestId, request.peerId, request.pairingCode.orEmpty(), request.deviceName, request.dataDirectory, request.localPort)
+        // The standalone App uses the default relay pool and mixed policy.
+        return nativeConnect(
+            requestId, request.peerId, request.pairingCode.orEmpty(), request.deviceName,
+            request.dataDirectory, request.localPort, relayUrls = "",
+        )
     }
 
     /** Stop the active iroh connection and local proxy. */
@@ -42,7 +46,10 @@ internal object IrohNative : IrohTransportNative {
     override fun status(requestId: Long): IrohTransportStatus =
         if (!loaded) IrohTransportStatus.INACTIVE else IrohTransportStatus.parse(nativeStatus(requestId))
 
-    private external fun nativeConnect(requestId: Long, peer: String, code: String, deviceName: String, dataDirectory: String, localPort: Int): String
+    private external fun nativeConnect(
+        requestId: Long, peer: String, code: String, deviceName: String,
+        dataDirectory: String, localPort: Int, relayUrls: String,
+    ): String
     private external fun nativeClose(requestId: Long)
     private external fun nativeInitialize(context: Context)
     private external fun nativeStatus(requestId: Long): String

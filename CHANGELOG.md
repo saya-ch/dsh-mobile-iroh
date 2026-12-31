@@ -1,6 +1,23 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+Syncs the host sidecar, shared transport core and Android transport source with `dsh-mobile` (including the unpublished `0.1.0-alpha.4` changes). All four Hosts (Windows x64, Linux x64, macOS Intel and macOS Apple Silicon) are built and verified in CI; the main DSH Mobile component catalog continues to pin `0.1.0-alpha.3` until updated separately.
+
+### Host and shared transport core
+
+- Accept `network-change` on stdin for in-place network recovery. The intermediate Host change now extends to `phone-sim`. Outside loopback-only mode, both watch for likely system resume and refresh endpoint network state.
+- Add `--relay-policy` to `host` and `phone-sim`. The default `mixed` policy permits direct and relayed paths. `custom-only` restricts relay use to configured relays, and `relay-only` also disables direct paths. Both strict policies disable public discovery and n0 fallback.
+- With `--relay-fallback-n0`, migrate eligible v1 peers that remain on a punch-only relay for 10 seconds to a lazily started n0 endpoint. The `dsh-mobile-iroh/1-drain` protocol routes new streams to the migrated connection while existing streams finish on the original connection.
+- Add opt-in `--relay-probes` events with HTTPS, QUIC address discovery (QAD) and relay selection status. During multi-relay failover, temporarily quarantine the displaced relay to avoid switching back solely because its HTTPS probe succeeds. Restore candidates if all remaining relays fail.
+
+### Android transport source
+
+- Update the native transport and JNI bridge to parse strict relay policies and track endpoint cleanup across cancellation and session replacement. The npm candidate contains computer-side Hosts. Android APKs have a separate release process.
+
 ## 0.1.0-alpha.3
+
+The published package includes Windows x64, Linux x64, macOS Intel and macOS Apple Silicon Hosts.
 
 Syncs the host sidecar and shared core crates with `dsh-mobile` `main` (`f6666783`):
 
@@ -15,7 +32,7 @@ Syncs the host sidecar and shared core crates with `dsh-mobile` `main` (`f666678
 
 ## 0.1.0-alpha.2 — unreleased (preparation)
 
-Adds macOS to the native Host distribution. **The two darwin binaries do not exist yet**: they must be produced by a macOS CI run, and no size or checksum is recorded until then. While they are missing, `native/manifest.json` declares them in `pendingTargets`, resolution fails closed with `iroh_native_artifact_pending`, and `npm run check:release` refuses the candidate with `iroh_release_native_pending`. Nothing in this entry is a macOS test result.
+This preparation introduced macOS targets for the native Host distribution. The two darwin binaries were pending at this stage and shipped in `0.1.0-alpha.3`. For a manifest with `pendingTargets`, resolution fails with `iroh_native_artifact_pending` and `npm run check:release` rejects the candidate with `iroh_release_native_pending`.
 
 ### Desktop companion and distribution
 
@@ -28,7 +45,7 @@ Adds macOS to the native Host distribution. **The two darwin binaries do not exi
 ### Validation
 
 - Unit coverage for declared-pending manifests, malformed pending sets, four-target packing arguments, Mach-O header acceptance/rejection and executable-mode checks; the darwin job also runs the Host and core Rust test suites and Clippy on macOS.
-- macOS source support existed already (the Unix private-storage adapter uses `O_SEARCH`), but it had no macOS runtime evidence. The new CI job is the first macOS build and run path; treat its first green run as the actual macOS result, not this changelog.
+- The macOS CI job introduced native build and runtime checks for the existing Unix private-storage adapter using `O_SEARCH`.
 
 ## 0.1.0-alpha.1 — 2026-10-23
 

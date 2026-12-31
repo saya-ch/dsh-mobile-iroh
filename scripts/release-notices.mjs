@@ -6,6 +6,15 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { collectInventory } from './dependency-inventory.mjs'
 
+export const releaseTargets = [
+  ['x86_64-pc-windows-msvc', 'dsh-mobile-iroh-host'],
+  ['x86_64-unknown-linux-gnu', 'dsh-mobile-iroh-host'],
+  ['x86_64-apple-darwin', 'dsh-mobile-iroh-host'],
+  ['aarch64-apple-darwin', 'dsh-mobile-iroh-host'],
+  ['aarch64-linux-android', 'dsh-mobile-iroh-android-transport'],
+  ['x86_64-linux-android', 'dsh-mobile-iroh-android-transport'],
+]
+
 const LICENSE_NAME = /^(?:licen[cs]e|copying|notice|copyright)(?:s|[._-].*)?$/iu
 const sourceHash = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -46,26 +55,36 @@ export function verifyLicenseSource(bytes, pin) {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
 }
 
-/** Bundle original complete Cargo license/notice files for the supported Host and JNI dependency sets. */
-export async function releaseNotices(root, metadata, inventory = collectInventory(metadata)) {
+/** Bundle Cargo license/notice files and pinned upstream license texts for the supported Host and JNI dependency sets. */
+export async function releaseNotices(root, metadata, inventory = collectInventory(metadata), { fetchText = fetch } = {}) {
   const pins = JSON.parse(await readFile(join(root, 'scripts/release-license-sources.json'), 'utf8'))
+  const fetched = new Map()
   const packages = []
   const sections = ['THIRD-PARTY SOFTWARE NOTICES',
-    'This distribution includes the following Rust dependencies. Original license and notice texts are reproduced below.',
-    'The dependency list includes build-time dependencies for the supported Windows x64, Linux x64, Android arm64 and Android x64 targets. It is not a claim that every listed library is linked into every artifact.', '']
+    'This distribution includes the following Rust dependencies. License terms and upstream notices are reproduced below.',
+    'The dependency list covers resolved Cargo dependencies, including build-time dependencies, for Windows x64, Linux x64, macOS x64 and arm64 Hosts and Android arm64 and x64 JNI libraries. Actual linkage varies by artifact.', '']
   for (const item of inventory) {
     if (item.source === 'workspace') continue
     const original = metadata.packages.find(pkg => pkg.name === item.name && pkg.version === item.version && pkg.source === item.source)
     const licenses = await packageLicenseFiles(dirname(original.manifest_path), original.license_file)
     if (licenses.length === 0) {
       const pin = pins[`${item.name}@${item.version}`]
-      if (!pin || !/^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[a-f0-9]{40}\//u.test(pin.url)
-        && pin.url !== 'https://www.apache.org/licenses/LICENSE-2.0') throw new Error(`release_license_text_missing:${item.name}@${item.version}`)
-      const response = await fetch(pin.url, { redirect: 'error', signal: AbortSignal.timeout(30_000) })
-      if (!response.ok) throw new Error(`release_license_fetch_failed:${item.name}@${item.version}`)
-      const bytes = Buffer.from(await response.arrayBuffer())
-      licenses.push({ file: 'upstream-license', sourceUrl: pin.url, sha256: pin.sha256, text: verifyLicenseSource(bytes, pin),
-        ...(pin.selection ? { selection: pin.selection } : {}) })
+      // Some upstream declarations link to the license terms instead of reproducing them.
+      const sources = pin?.terms ? [pin, pin.terms] : [pin]
+      for (const source of sources) {
+        if (!source || !/^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[a-f0-9]{40}\//u.test(source.url)
+          && source.url !== 'https://www.apache.org/licenses/LICENSE-2.0') throw new Error(`release_license_text_missing:${item.name}@${item.version}`)
+        const key = `${source.url}:${source.sha256}`
+        if (!fetched.has(key)) {
+          const response = await fetchText(source.url, { redirect: 'error', signal: AbortSignal.timeout(30_000) })
+          if (!response.ok) throw new Error(`release_license_fetch_failed:${item.name}@${item.version}`)
+          const bytes = Buffer.from(await response.arrayBuffer())
+          fetched.set(key, verifyLicenseSource(bytes, source))
+        }
+        licenses.push({ file: source === pin ? 'upstream-license' : 'license-terms', sourceUrl: source.url,
+          sha256: source.sha256, text: fetched.get(key),
+          ...(source.selection ? { selection: source.selection } : {}) })
+      }
     }
     packages.push({ name: item.name, version: item.version, licenseExpression: item.licenseExpression,
       source: item.source, repository: item.repository, licenses: licenses.map(({ text: _text, ...file }) => file) })
@@ -93,8 +112,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const selected = new Map()
   const allPackages = new Map()
   let metadata
-  for (const [target, packageName] of [['x86_64-pc-windows-msvc', 'dsh-mobile-iroh-host'], ['x86_64-unknown-linux-gnu', 'dsh-mobile-iroh-host'],
-    ['aarch64-linux-android', 'dsh-mobile-iroh-android-transport'], ['x86_64-linux-android', 'dsh-mobile-iroh-android-transport']]) {
+  for (const [target, packageName] of releaseTargets) {
     const { stdout } = await promisify(execFile)('cargo', ['metadata', '--format-version', '1', '--locked', '--offline', '--filter-platform', target], {
       cwd: root, encoding: 'utf8', windowsHide: true, timeout: 120_000, maxBuffer: 64 * 1024 * 1024,
     })
